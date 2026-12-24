@@ -1,0 +1,548 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b132b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Prometheus Kayıt Defteri</title>
+<link rel="manifest" href="./manifest.json">
+<style>
+:root{
+ --bg:#0b132b;--card:#1c2541;--input:#101a32;
+ --text:#e0e1dd;--muted:#94a3b8;--accent:#00f5d4;
+ --border:#354765;--red:#ff5964;--gold:#f5c451;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;background:var(--bg);color:var(--text);
+ font-family:system-ui,-apple-system,sans-serif;
+ padding:0 14px calc(100px + env(safe-area-inset-bottom));
+}
+header{padding:22px 4px 15px}
+.brand{font-size:11px;color:var(--accent);letter-spacing:3px;font-weight:800}
+h1{font-size:23px;margin:5px 0}
+.subtitle{font-size:12px;color:var(--muted)}
+.search{
+ width:100%;padding:14px;margin-top:17px;border-radius:12px;
+ border:1px solid var(--border);background:var(--input);
+ color:white;font-size:15px;outline:none
+}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:5px 0 15px}
+.tab{
+ flex:1;white-space:nowrap;background:var(--card);color:var(--muted);
+ border:1px solid var(--border);padding:11px 13px;border-radius:11px;
+}
+.tab.active{background:var(--accent);color:#071525;border-color:var(--accent)}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin:5px 0 14px}
+.count{font-size:12px;color:var(--muted)}
+.add{
+ background:var(--accent);color:#071525;border:0;
+ padding:12px 16px;border-radius:11px;font-weight:800
+}
+.record{
+ background:var(--card);border:1px solid var(--border);
+ border-radius:15px;padding:15px;margin-bottom:11px
+}
+.record-top{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.record-title{font-size:15px;font-weight:750;overflow-wrap:anywhere}
+.record-sub{font-size:12px;color:var(--muted);margin-top:5px}
+.record-info{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.chip{font-size:11px;padding:6px 9px;border-radius:7px;background:var(--input);color:#cbd5e1}
+.record-actions{display:flex;gap:7px;margin-top:13px}
+.small{
+ flex:1;background:var(--input);border:1px solid var(--border);
+ color:var(--text);padding:10px 5px;border-radius:9px;font-size:12px
+}
+.star{color:var(--gold)}
+.danger{color:var(--red)}
+.photo{width:100%;max-height:190px;object-fit:cover;border-radius:10px;margin-top:12px}
+.empty{text-align:center;color:var(--muted);padding:50px 15px;font-size:14px}
+.bottom{
+ position:fixed;bottom:0;left:0;right:0;
+ background:#101a30;border-top:1px solid var(--border);
+ display:flex;justify-content:space-around;
+ padding:10px 5px calc(10px + env(safe-area-inset-bottom));
+ z-index:5
+}
+.bottom button{background:none;color:var(--muted);border:0;font-size:11px;padding:6px}
+.bottom button.active{color:var(--accent)}
+.bottom span{display:block;font-size:20px;margin-bottom:3px}
+dialog{
+ width:calc(100% - 24px);max-width:500px;
+ background:var(--card);color:var(--text);
+ border:1px solid var(--border);border-radius:17px;padding:19px;
+ max-height:90vh;overflow:auto
+}
+dialog::backdrop{background:#000b}
+.dialog-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:17px}
+.dialog-head h2{font-size:18px;margin:0}
+.close{background:var(--input);color:white;border:0;border-radius:8px;padding:8px 12px}
+.field{margin-bottom:12px}
+label{display:block;font-size:11px;color:var(--muted);margin-bottom:6px;font-weight:700}
+.field input{
+ width:100%;padding:12px;border-radius:9px;
+ background:var(--input);border:1px solid var(--border);
+ color:white;font-size:15px;outline:none
+}
+.field input:focus{border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.full{grid-column:1/-1}
+.save{
+ width:100%;padding:14px;background:var(--accent);color:#071525;
+ border:0;border-radius:10px;font-weight:850;font-size:15px;margin-top:7px
+}
+.secondary{
+ width:100%;padding:12px;background:var(--input);color:var(--text);
+ border:1px solid var(--border);border-radius:10px;margin-top:9px
+}
+.menu{display:flex;flex-direction:column;gap:8px}
+.menu button{
+ width:100%;padding:13px;background:var(--input);
+ color:var(--text);border:1px solid var(--border);border-radius:9px;text-align:left
+}
+.preview{width:100%;max-height:180px;object-fit:contain;margin:8px 0}
+.note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:10px}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="brand">PROMETHEUS LABS</div>
+ <h1>Kayıt Defteri</h1>
+ <div class="subtitle">Hızlı bilgi kaydetme alanı</div>
+ <input class="search" id="search" placeholder="⌕  Kayıtlarda ara...">
+</header>
+
+<div class="tabs">
+ <button class="tab active" data-tab="records">Kayıtlar</button>
+ <button class="tab" data-tab="favorites">★ Favoriler</button>
+ <button class="tab" data-tab="archive">Arşiv</button>
+</div>
+
+<div class="toolbar">
+ <div class="count" id="count">0 kayıt</div>
+ <button class="add" onclick="openEditor()">+ Yeni kayıt</button>
+</div>
+
+<main id="list"></main>
+
+<nav class="bottom">
+ <button class="active" data-tab="records"><span>▤</span>Kayıtlar</button>
+ <button data-tab="favorites"><span>☆</span>Favoriler</button>
+ <button data-tab="archive"><span>▣</span>Arşiv</button>
+ <button onclick="openSettings()"><span>⚙</span>Ayarlar</button>
+</nav>
+
+<dialog id="editor">
+ <div class="dialog-head">
+  <h2 id="editorTitle">Yeni kayıt</h2>
+  <button class="close" onclick="editor.close()">✕</button>
+ </div>
+ <form id="recordForm">
+  <div class="grid">
+   <div class="field"><label>GELDİĞİ MAĞAZA</label><input name="magaza" placeholder="Örn: ABB"></div>
+   <div class="field"><label>GETİREN FİRMA</label><input name="firma" placeholder="Firma adı"></div>
+   <div class="field"><label>ARAÇ PLAKA</label><input name="plaka" placeholder="34 ABC 123" style="text-transform:uppercase"></div>
+   <div class="field"><label>ŞOFÖR İSMİ</label><input name="sofor" placeholder="Ad soyad"></div>
+   <div class="field"><label>GİRİŞ SAATİ</label><input name="girisSaati" placeholder="10.48" maxlength="5"></div>
+   <div class="field"><label>ÇIKIŞ SAATİ</label><input name="cikisSaati" placeholder="11.30" maxlength="5"></div>
+   <div class="field full"><label>MAĞAZA / TAŞIMA SORUMLUSU</label><input name="sorumlu" placeholder="Sorumlu adı"></div>
+   <div class="field full"><label>GİRİŞ YAPAN İMZA</label><input name="imza" placeholder="İsim / Paraf"></div>
+  </div>
+  <button type="submit" class="save">✓ Kaydet</button>
+  <button type="button" class="secondary" onclick="editor.close()">Vazgeç</button>
+ </form>
+</dialog>
+
+<dialog id="more">
+ <div class="dialog-head">
+  <h2>Kayıt işlemleri</h2>
+  <button class="close" onclick="more.close()">✕</button>
+ </div>
+ <div class="menu">
+  <button onclick="choosePhoto()">▧ Fotoğraf ekle / değiştir</button>
+  <button onclick="removePhoto()">Fotoğrafı kaldır</button>
+  <button onclick="more.close();editCurrent()">✎ Kaydı düzenle</button>
+  <button onclick="toggleFavorite()">★ Favorilere ekle / çıkar</button>
+  <button onclick="toggleArchive()">▣ Arşive taşı / geri al</button>
+  <button onclick="deleteCurrent()" style="color:var(--red)">⌫ Kaydı sil</button>
+ </div>
+ <input type="file" id="photoInput" accept="image/*" hidden>
+</dialog>
+
+<dialog id="settings">
+ <div class="dialog-head">
+  <h2>Ayarlar ve yedekleme</h2>
+  <button class="close" onclick="settings.close()">✕</button>
+ </div>
+ <div class="menu">
+  <button onclick="exportJSON()">↓ JSON yedeği indir</button>
+  <button onclick="document.getElementById('importInput').click()">↑ JSON yedeğini geri yükle</button>
+  <button onclick="exportCSV()">▤ CSV dışa aktar</button>
+  <button onclick="clearAll()" style="color:var(--red)">Tüm kayıtları sil</button>
+ </div>
+ <input type="file" id="importInput" accept=".json,application/json" hidden>
+ <p class="note">Kayıtlar bu telefonda saklanır. Tarayıcı verilerini temizlemek kayıtları silebilir. Düzenli JSON yedeği almanı öneririm.</p>
+</dialog>
+
+<script>
+const DB_NAME='PrometheusRecords';
+const STORE='records';
+let db;
+let records=[];
+let currentTab='records';
+let currentId=null;
+
+const $=id=>document.getElementById(id);
+const editor=$('editor'),more=$('more'),settings=$('settings');
+
+function openDB(){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open(DB_NAME,1);
+  req.onupgradeneeded=()=>{
+   const d=req.result;
+   if(!d.objectStoreNames.contains(STORE))
+    d.createObjectStore(STORE,{keyPath:'id'});
+  };
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error);
+ });
+}
+
+function transaction(mode,action){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(STORE,mode);
+  const store=tx.objectStore(STORE);
+  let req=action(store);
+  if(req){
+   req.onsuccess=()=>resolve(req.result);
+   req.onerror=()=>reject(req.error);
+  }else{
+   tx.oncomplete=()=>resolve();
+   tx.onerror=()=>reject(tx.error);
+  }
+ });
+}
+
+async function load(){
+ records=await transaction('readonly',s=>s.getAll());
+ render();
+}
+
+async function persist(record){
+ await transaction('readwrite',s=>s.put(record));
+ await load();
+}
+
+function makeId(){
+ return crypto.randomUUID?crypto.randomUUID():
+ 'r_'+Date.now()+'_'+Math.random().toString(36).slice(2);
+}
+
+function openEditor(id=null){
+ currentId=id;
+ const form=$('recordForm');
+ form.reset();
+ $('editorTitle').textContent=id?'Kaydı düzenle':'Yeni kayıt';
+ if(id){
+  const r=records.find(x=>x.id===id);
+  if(!r)return;
+  Object.keys(r).forEach(k=>{
+   if(form.elements[k])form.elements[k].value=r[k]||'';
+  });
+ }
+ editor.showModal();
+}
+
+function editCurrent(){
+ more.close();
+ openEditor(currentId);
+}
+
+$('recordForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const form=e.currentTarget;
+ const data=Object.fromEntries(new FormData(form).entries());
+ data.plaka=(data.plaka||'').toUpperCase();
+ let old=records.find(x=>x.id===currentId);
+ const record={
+  ...old,...data,
+  id:old?.id||makeId(),
+  favorite:old?.favorite||false,
+  archived:old?.archived||false,
+  photo:old?.photo||null,
+  created:old?.created||Date.now(),
+  updated:Date.now()
+ };
+ await persist(record);
+ editor.close();
+ currentId=null;
+});
+
+function openMore(id){
+ currentId=id;
+ more.showModal();
+}
+
+function visibleRecords(){
+ let arr=records.filter(r=>{
+  if(currentTab==='records')return !r.archived;
+  if(currentTab==='favorites')return r.favorite&&!r.archived;
+  return r.archived;
+ });
+ const q=$('search').value.trim().toLocaleLowerCase('tr');
+ if(q){
+  arr=arr.filter(r=>Object.values(r).some(v=>
+   typeof v==='string'&&v.toLocaleLowerCase('tr').includes(q)
+  ));
+ }
+ return arr.sort((a,b)=>b.updated-a.updated);
+}
+
+function render(){
+ const arr=visibleRecords();
+ $('count').textContent=arr.length+' kayıt';
+ const list=$('list');
+ list.innerHTML='';
+ if(!arr.length){
+  list.innerHTML='<div class="empty">Burada henüz kayıt yok.<br><br>+ Yeni kayıt ile başlayabilirsin.</div>';
+  return;
+ }
+ arr.forEach(r=>{
+  const title=r.magaza||r.firma||r.plaka||'İsimsiz kayıt';
+  const card=document.createElement('article');
+  card.className='record';
+
+  const top=document.createElement('div');
+  top.className='record-top';
+  const titleBox=document.createElement('div');
+  const name=document.createElement('div');
+  name.className='record-title';
+  name.textContent=title;
+  const sub=document.createElement('div');
+  sub.className='record-sub';
+  sub.textContent=[r.firma,r.plaka].filter(Boolean).join(' · ')||'Detay eklenmedi';
+  titleBox.append(name,sub);
+
+  const menu=document.createElement('button');
+  menu.className='small';
+  menu.style.flex='0 0 auto';
+  menu.textContent='⋮';
+  menu.onclick=()=>openMore(r.id);
+  top.append(titleBox,menu);
+  card.append(top);
+
+  if(r.photo){
+   const img=document.createElement('img');
+   img.className='photo';
+   img.src=r.photo;
+   img.alt='Kayıt fotoğrafı';
+   card.append(img);
+  }
+
+  const info=document.createElement('div');
+  info.className='record-info';
+  [
+   ['Şoför',r.sofor],['Giriş',r.girisSaati],
+   ['Çıkış',r.cikisSaati],['Sorumlu',r.sorumlu],
+   ['İmza',r.imza]
+  ].filter(x=>x[1]).forEach(([k,v])=>{
+   const chip=document.createElement('span');
+   chip.className='chip';
+   chip.textContent=k+': '+v;
+   info.append(chip);
+  });
+  card.append(info);
+
+  const actions=document.createElement('div');
+  actions.className='record-actions';
+
+  const edit=document.createElement('button');
+  edit.className='small';
+  edit.textContent='Düzenle';
+  edit.onclick=()=>openEditor(r.id);
+
+  const fav=document.createElement('button');
+  fav.className='small'+(r.favorite?' star':'');
+  fav.textContent=r.favorite?'★ Favori':'☆ Favori';
+  fav.onclick=()=>change(r.id,{favorite:!r.favorite});
+
+  const archive=document.createElement('button');
+  archive.className='small';
+  archive.textContent=r.archived?'Geri al':'Arşivle';
+  archive.onclick=()=>change(r.id,{archived:!r.archived});
+
+  const del=document.createElement('button');
+  del.className='small danger';
+  del.textContent='Sil';
+  del.onclick=()=>removeRecord(r.id);
+
+  actions.append(edit,fav,archive,del);
+  card.append(actions);
+  list.append(card);
+ });
+}
+
+async function change(id,changes){
+ const r=records.find(x=>x.id===id);
+ if(!r)return;
+ await persist({...r,...changes,updated:Date.now()});
+}
+
+async function removeRecord(id){
+ if(!confirm('Bu kaydı kalıcı olarak silmek istiyor musun?'))return;
+ await transaction('readwrite',s=>s.delete(id));
+ if(more.open)more.close();
+ await load();
+}
+
+function deleteCurrent(){
+ const id=currentId;
+ more.close();
+ removeRecord(id);
+}
+
+async function toggleFavorite(){
+ const r=records.find(x=>x.id===currentId);
+ if(r)await change(r.id,{favorite:!r.favorite});
+ more.close();
+}
+
+async function toggleArchive(){
+ const r=records.find(x=>x.id===currentId);
+ if(r)await change(r.id,{archived:!r.archived});
+ more.close();
+}
+
+async function choosePhoto(){
+ const id=currentId;
+ more.close();
+ $('photoInput').dataset.id=id;
+ $('photoInput').click();
+}
+
+$('photoInput').addEventListener('change',async e=>{
+ const file=e.target.files[0];
+ const id=e.target.dataset.id;
+ e.target.value='';
+ if(!file||!id)return;
+ if(!file.type.startsWith('image/'))return alert('Lütfen resim seç.');
+ try{
+  const data=await compressImage(file);
+  const r=records.find(x=>x.id===id);
+  if(r)await persist({...r,photo:data,updated:Date.now()});
+ }catch(err){alert('Fotoğraf işlenemedi.');}
+});
+
+function compressImage(file){
+ return new Promise((resolve,reject)=>{
+  const img=new Image();
+  const url=URL.createObjectURL(file);
+  img.onload=()=>{
+   const max=1280,scale=Math.min(1,max/Math.max(img.width,img.height));
+   const canvas=document.createElement('canvas');
+   canvas.width=Math.round(img.width*scale);
+   canvas.height=Math.round(img.height*scale);
+   canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+   URL.revokeObjectURL(url);
+   resolve(canvas.toDataURL('image/jpeg',0.78));
+  };
+  img.onerror=reject;
+  img.src=url;
+ });
+}
+
+async function removePhoto(){
+ const r=records.find(x=>x.id===currentId);
+ if(r){
+  await persist({...r,photo:null,updated:Date.now()});
+ }
+ more.close();
+}
+
+function setTab(tab){
+ currentTab=tab;
+ document.querySelectorAll('[data-tab]').forEach(b=>
+  b.classList.toggle('active',b.dataset.tab===tab)
+ );
+ render();
+}
+document.querySelectorAll('[data-tab]').forEach(b=>
+ b.addEventListener('click',()=>setTab(b.dataset.tab))
+);
+$('search').addEventListener('input',render);
+
+function openSettings(){settings.showModal()}
+
+function downloadFile(content,name,type){
+ const blob=new Blob([content],{type});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');
+ a.href=url;a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function exportJSON(){
+ downloadFile(JSON.stringify(records,null,2),
+ 'Prometheus_Yedek_'+new Date().toISOString().slice(0,10)+'.json',
+ 'application/json');
+}
+
+function exportCSV(){
+ const fields=[
+ ['Sıra','id'],['Geldiği Mağaza','magaza'],['Getiren Firma','firma'],
+ ['Araç Plaka','plaka'],['Şoför','sofor'],['Giriş Saati','girisSaati'],
+ ['Çıkış Saati','cikisSaati'],['Sorumlu','sorumlu'],['İmza','imza'],
+ ['Favori','favorite'],['Arşiv','archived']
+ ];
+ const rows=[fields.map(x=>x[0]).join(';')];
+ records.forEach((r,i)=>{
+  rows.push(fields.map(([label,key])=>{
+   const v=key==='id'?i+1:r[key]??'';
+   return '"'+String(v).replace(/"/g,'""')+'"';
+  }).join(';'));
+ });
+ downloadFile('\uFEFF'+rows.join('\n'),'Prometheus_Kayitlar.csv','text/csv;charset=utf-8');
+}
+
+$('importInput').addEventListener('change',async e=>{
+ const file=e.target.files[0];
+ e.target.value='';
+ if(!file)return;
+ try{
+  const data=JSON.parse(await file.text());
+  if(!Array.isArray(data))throw Error();
+  if(!confirm('Yedek mevcut kayıtlarla birleştirilsin mi?'))return;
+  for(const r of data){
+   if(r&&r.id)await transaction('readwrite',s=>s.put(r));
+  }
+  await load();
+  alert('Yedek başarıyla içe aktarıldı.');
+ }catch(err){alert('Yedek dosyası okunamadı.');}
+});
+
+async function clearAll(){
+ if(!confirm('Tüm kayıtlar kalıcı olarak silinecek. Devam edilsin mi?'))return;
+ if(!confirm('Son kez soruyorum: Tüm kayıtlar silinsin mi?'))return;
+ await transaction('readwrite',s=>s.clear());
+ settings.close();
+ await load();
+}
+
+async function init(){
+ try{
+  db=await openDB();
+  await load();
+ }catch(e){
+  alert('Yerel kayıt sistemi açılamadı. Tarayıcı ayarlarını kontrol et.');
+ }
+ if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').catch(console.error);
+ }
+}
+init();
+</script>
+</body>
+</html>
