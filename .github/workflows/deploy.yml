@@ -1,4 +1,4 @@
-name: Prometheus Deploy
+name: Prometheus Android APK
 
 on:
   push:
@@ -7,33 +7,59 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
+  build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Repository indir
+      - name: GitHub deposunu indir
         uses: actions/checkout@v4
 
-      - name: GitHub Pages ayarla
-        uses: actions/configure-pages@v5
-
-      - name: Dosyaları hazırla
-        uses: actions/upload-pages-artifact@v3
+      - name: Node.js kur
+        uses: actions/setup-node@v4
         with:
-          path: .
+          node-version: 22
 
-      - name: Yayınla
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Java kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Android projesini hazırla
+        run: |
+          test -f index.html
+          mkdir -p www
+          cp index.html www/
+
+          if [ -f manifest.json ]; then cp manifest.json www/; fi
+          if [ -f sw.js ]; then cp sw.js www/; fi
+          if [ -f icon.svg ]; then cp icon.svg www/; fi
+
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.prometheus.kayitdefteri",
+            "appName": "Prometheus Kayıt Defteri",
+            "webDir": "www"
+          }
+          EOF
+
+          npx cap add android
+          npx cap sync android
+
+      - name: APK oluştur
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: APK dosyasını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Prometheus-Kayit-Defteri-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
