@@ -119,7 +119,28 @@ label{display:block;font-size:11px;color:var(--muted);margin-bottom:6px;font-wei
 .draft-save{flex:2;padding:13px;background:var(--accent);color:#071525;border:0;border-radius:10px;font-weight:850;font-size:14px}
 .draft-delete{flex:1;padding:13px;background:var(--input);color:var(--red);border:1px solid var(--border);border-radius:10px;font-size:13px}
 .add{white-space:nowrap}
-@media(max-width:380px){.draft-grid{grid-template-columns:1fr}.draft-field.full{grid-column:auto}}
+/* Kaydedilmiş kayıtlar da taslaklarla aynı tam boyutta görünür. */
+.record{
+ background:#16213b;border:1px solid var(--border);border-radius:16px;
+ padding:15px;margin:0 0 16px;width:100%;display:block;
+}
+.record-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.record-field{min-width:0}
+.record-field.full{grid-column:1/-1}
+.record-field label{display:block;font-size:10px;color:var(--muted);margin-bottom:6px;font-weight:800}
+.record-value{
+ width:100%;min-height:43px;padding:12px;border-radius:9px;
+ background:var(--input);border:1px solid var(--border);color:white;
+ font-size:15px;overflow-wrap:anywhere;white-space:pre-wrap;
+}
+.record-value.is-empty{color:#718096}
+.record-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.record-actions .small{min-width:calc(50% - 4px);min-height:42px;font-size:13px}
+.record .photo{width:100%;max-height:260px;object-fit:contain;background:var(--input);border-radius:10px;margin-top:12px}
+@media(max-width:380px){
+ .draft-grid,.record-grid{grid-template-columns:1fr}
+ .draft-field.full,.record-field.full{grid-column:auto}
+}
 
 </style>
 </head>
@@ -455,29 +476,37 @@ function render(){
   list.innerHTML='<div class="empty">Burada henüz kayıt yok.<br><br>+ Yeni kayıt ile başlayabilirsin.</div>';
   return;
  }
- arr.forEach(r=>{
-  const title=r.magaza||r.firma||r.plaka||'İsimsiz kayıt';
+ arr.forEach((r,index)=>{
   const card=document.createElement('article');
   card.className='record';
 
   const top=document.createElement('div');
-  top.className='record-top';
-  const titleBox=document.createElement('div');
-  const name=document.createElement('div');
-  name.className='record-title';
-  name.textContent=title;
-  const sub=document.createElement('div');
-  sub.className='record-sub';
-  sub.textContent=[r.firma,r.plaka].filter(Boolean).join(' · ')||'Detay eklenmedi';
-  titleBox.append(name,sub);
-
+  top.className='draft-heading';
+  const title=document.createElement('strong');
+  title.style.color='var(--accent)';
+  title.textContent='Kayıt '+(index+1);
   const menu=document.createElement('button');
   menu.className='small';
   menu.style.flex='0 0 auto';
-  menu.textContent='⋮';
+  menu.textContent='⋮ İşlemler';
   menu.onclick=()=>openMore(r.id);
-  top.append(titleBox,menu);
+  top.append(title,menu);
   card.append(top);
+
+  const grid=document.createElement('div');
+  grid.className='record-grid';
+  draftFields.forEach(([key,label,placeholder,wide])=>{
+   const wrap=document.createElement('div');
+   wrap.className='record-field'+(wide==='full'?' full':'');
+   const lab=document.createElement('label');
+   lab.textContent=label;
+   const value=document.createElement('div');
+   value.className='record-value'+(r[key]?'':' is-empty');
+   value.textContent=r[key]||'—';
+   wrap.append(lab,value);
+   grid.append(wrap);
+  });
+  card.append(grid);
 
   if(r.photo){
    const img=document.createElement('img');
@@ -486,20 +515,6 @@ function render(){
    img.alt='Kayıt fotoğrafı';
    card.append(img);
   }
-
-  const info=document.createElement('div');
-  info.className='record-info';
-  [
-   ['Şoför',r.sofor],['Giriş',r.girisSaati],
-   ['Çıkış',r.cikisSaati],['Sorumlu',r.sorumlu],
-   ['İmza',r.imza]
-  ].filter(x=>x[1]).forEach(([k,v])=>{
-   const chip=document.createElement('span');
-   chip.className='chip';
-   chip.textContent=k+': '+v;
-   info.append(chip);
-  });
-  card.append(info);
 
   const actions=document.createElement('div');
   actions.className='record-actions';
@@ -511,17 +526,17 @@ function render(){
 
   const fav=document.createElement('button');
   fav.className='small'+(r.favorite?' star':'');
-  fav.textContent=r.favorite?'★ Favori':'☆ Favori';
+  fav.textContent=r.favorite?'★ Favorilerden çıkar':'☆ Favoriye ekle';
   fav.onclick=()=>change(r.id,{favorite:!r.favorite});
 
   const archive=document.createElement('button');
   archive.className='small';
-  archive.textContent=r.archived?'Geri al':'Arşivle';
+  archive.textContent=r.archived?'Arşivden geri al':'Arşive taşı';
   archive.onclick=()=>change(r.id,{archived:!r.archived});
 
   const del=document.createElement('button');
   del.className='small danger';
-  del.textContent='Sil';
+  del.textContent='Kaydı sil';
   del.onclick=()=>removeRecord(r.id);
 
   actions.append(edit,fav,archive,del);
@@ -529,7 +544,6 @@ function render(){
   list.append(card);
  });
 }
-
 async function change(id,changes){
  const r=records.find(x=>x.id===id);
  if(!r)return;
