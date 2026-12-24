@@ -104,6 +104,23 @@ label{display:block;font-size:11px;color:var(--muted);margin-bottom:6px;font-wei
 }
 .preview{width:100%;max-height:180px;object-fit:contain;margin:8px 0}
 .note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:10px}
+
+.draft-wrap{background:#16213b;border:1px solid var(--accent);border-radius:16px;padding:15px;margin:0 0 16px}
+.draft-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:13px}
+.draft-heading strong{font-size:15px;color:var(--accent)}
+.draft-number{font-size:11px;color:var(--muted)}
+.draft-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.draft-field{min-width:0}
+.draft-field.full{grid-column:1/-1}
+.draft-field label{display:block;font-size:10px;color:var(--muted);margin-bottom:6px;font-weight:800}
+.draft-field input{width:100%;min-width:0;padding:12px;border-radius:9px;background:var(--input);border:1px solid var(--border);color:white;font-size:15px;outline:none}
+.draft-field input:focus{border-color:var(--accent)}
+.draft-actions{display:flex;gap:8px;margin-top:13px}
+.draft-save{flex:2;padding:13px;background:var(--accent);color:#071525;border:0;border-radius:10px;font-weight:850;font-size:14px}
+.draft-delete{flex:1;padding:13px;background:var(--input);color:var(--red);border:1px solid var(--border);border-radius:10px;font-size:13px}
+.add{white-space:nowrap}
+@media(max-width:380px){.draft-grid{grid-template-columns:1fr}.draft-field.full{grid-column:auto}}
+
 </style>
 </head>
 <body>
@@ -123,9 +140,10 @@ label{display:block;font-size:11px;color:var(--muted);margin-bottom:6px;font-wei
 
 <div class="toolbar">
  <div class="count" id="count">0 kayıt</div>
- <button class="add" onclick="openEditor()">+ Yeni kayıt</button>
+ <button class="add" onclick="addDraft()">+ Yeni taslak</button>
 </div>
 
+<section id="drafts"></section>
 <main id="list"></main>
 
 <nav class="bottom">
@@ -146,8 +164,8 @@ label{display:block;font-size:11px;color:var(--muted);margin-bottom:6px;font-wei
    <div class="field"><label>GETİREN FİRMA</label><input name="firma" placeholder="Firma adı"></div>
    <div class="field"><label>ARAÇ PLAKA</label><input name="plaka" placeholder="34 ABC 123" style="text-transform:uppercase"></div>
    <div class="field"><label>ŞOFÖR İSMİ</label><input name="sofor" placeholder="Ad soyad"></div>
-   <div class="field"><label>GİRİŞ SAATİ</label><input name="girisSaati" placeholder="10.48" maxlength="5"></div>
-   <div class="field"><label>ÇIKIŞ SAATİ</label><input name="cikisSaati" placeholder="11.30" maxlength="5"></div>
+   <div class="field"><label>GİRİŞ SAATİ</label><input name="girisSaati" type="text" inputmode="numeric" pattern="[0-9.]*" placeholder="10.48" maxlength="5"></div>
+   <div class="field"><label>ÇIKIŞ SAATİ</label><input name="cikisSaati" type="text" inputmode="numeric" pattern="[0-9.]*" placeholder="11.30" maxlength="5"></div>
    <div class="field full"><label>MAĞAZA / TAŞIMA SORUMLUSU</label><input name="sorumlu" placeholder="Sorumlu adı"></div>
    <div class="field full"><label>GİRİŞ YAPAN İMZA</label><input name="imza" placeholder="İsim / Paraf"></div>
   </div>
@@ -192,11 +210,138 @@ const DB_NAME='PrometheusRecords';
 const STORE='records';
 let db;
 let records=[];
+let drafts=[];
 let currentTab='records';
 let currentId=null;
 
 const $=id=>document.getElementById(id);
 const editor=$('editor'),more=$('more'),settings=$('settings');
+
+
+const DRAFT_KEY='prometheus_record_drafts_v1';
+const draftFields=[
+ ['magaza','GELDİĞİ MAĞAZA','Örn: ABB'],
+ ['firma','GETİREN FİRMA','Firma adı'],
+ ['plaka','ARAÇ PLAKA','34 ABC 123'],
+ ['sofor','ŞOFÖR İSMİ','Ad soyad'],
+ ['girisSaati','GİRİŞ SAATİ','10.48'],
+ ['cikisSaati','ÇIKIŞ SAATİ','11.30'],
+ ['sorumlu','MAĞAZA / TAŞIMA SORUMLUSU','Sorumlu adı','full'],
+ ['imza','GİRİŞ YAPAN İMZA','İsim / Paraf','full']
+];
+
+function saveDrafts(){
+ try{localStorage.setItem(DRAFT_KEY,JSON.stringify(drafts));}
+ catch(e){console.warn('Taslaklar saklanamadı:',e);}
+}
+function makeDraft(){
+ const d={draftId:makeId()};
+ draftFields.forEach(([key])=>d[key]='');
+ return d;
+}
+function addDraft(){
+ if(currentTab!=='records')setTab('records');
+ drafts.unshift(makeDraft());
+ saveDrafts();
+ renderDrafts();
+ const first=$('drafts').querySelector('.draft-wrap input');
+ if(first)first.focus();
+}
+function updateDraft(id,key,value){
+ const d=drafts.find(x=>x.draftId===id);
+ if(!d)return;
+ d[key]=value;
+ saveDrafts();
+}
+function deleteDraft(id){
+ drafts=drafts.filter(x=>x.draftId!==id);
+ if(!drafts.length)drafts.push(makeDraft());
+ saveDrafts();
+ renderDrafts();
+}
+function formatTimeInput(input){
+ let digits=input.value.replace(/\D/g,'').slice(0,4);
+ if(digits.length>2)digits=digits.slice(0,2)+'.'+digits.slice(2);
+ input.value=digits;
+}
+function renderDrafts(){
+ const host=$('drafts');
+ host.innerHTML='';
+ if(currentTab!=='records')return;
+ drafts.forEach((draft,index)=>{
+  const card=document.createElement('section');
+  card.className='draft-wrap';
+  const heading=document.createElement('div');
+  heading.className='draft-heading';
+  const title=document.createElement('strong');
+  title.textContent='＋ Yeni kayıt taslağı';
+  const number=document.createElement('span');
+  number.className='draft-number';
+  number.textContent='Taslak '+(index+1);
+  heading.append(title,number);
+  card.append(heading);
+
+  const grid=document.createElement('div');
+  grid.className='draft-grid';
+  draftFields.forEach(([key,label,placeholder,wide])=>{
+   const wrap=document.createElement('div');
+   wrap.className='draft-field'+(wide==='full'?' full':'');
+   const lab=document.createElement('label');
+   lab.textContent=label;
+   const input=document.createElement('input');
+   input.name=key;
+   input.placeholder=placeholder;
+   input.value=draft[key]||'';
+   input.autocomplete='off';
+   if(key==='plaka')input.style.textTransform='uppercase';
+   if(key==='girisSaati'||key==='cikisSaati'){
+    input.type='text';
+    input.inputMode='numeric';
+    input.pattern='[0-9.]*';
+    input.maxLength=5;
+    input.addEventListener('input',()=>{
+     formatTimeInput(input);
+     updateDraft(draft.draftId,key,input.value);
+    });
+   }else{
+    input.addEventListener('input',()=>updateDraft(draft.draftId,key,
+     key==='plaka'?input.value.toUpperCase():input.value));
+   }
+   wrap.append(lab,input);
+   grid.append(wrap);
+  });
+  card.append(grid);
+  const actions=document.createElement('div');
+  actions.className='draft-actions';
+  const save=document.createElement('button');
+  save.className='draft-save';
+  save.textContent='✓ Bu kaydı kaydet';
+  save.onclick=()=>saveDraft(draft.draftId);
+  const del=document.createElement('button');
+  del.className='draft-delete';
+  del.textContent='Taslağı kaldır';
+  del.onclick=()=>deleteDraft(draft.draftId);
+  actions.append(save,del);
+  card.append(actions);
+  host.append(card);
+ });
+}
+async function saveDraft(id){
+ const draft=drafts.find(x=>x.draftId===id);
+ if(!draft)return;
+ const data={...draft};
+ delete data.draftId;
+ data.plaka=(data.plaka||'').toUpperCase();
+ const record={
+  ...data,id:makeId(),favorite:false,archived:false,photo:null,
+  created:Date.now(),updated:Date.now()
+ };
+ await persist(record);
+ drafts=drafts.filter(x=>x.draftId!==id);
+ if(!drafts.length)drafts.push(makeDraft());
+ saveDrafts();
+ renderDrafts();
+}
 
 function openDB(){
  return new Promise((resolve,reject)=>{
@@ -467,11 +612,16 @@ function setTab(tab){
  document.querySelectorAll('[data-tab]').forEach(b=>
   b.classList.toggle('active',b.dataset.tab===tab)
  );
+ renderDrafts();
  render();
 }
 document.querySelectorAll('[data-tab]').forEach(b=>
  b.addEventListener('click',()=>setTab(b.dataset.tab))
 );
+['girisSaati','cikisSaati'].forEach(name=>{
+ const input=$('recordForm').elements[name];
+ input.addEventListener('input',()=>formatTimeInput(input));
+});
 $('search').addEventListener('input',render);
 
 function openSettings(){settings.showModal()}
@@ -534,6 +684,12 @@ async function clearAll(){
 async function init(){
  try{
   db=await openDB();
+  try{
+   const savedDrafts=JSON.parse(localStorage.getItem(DRAFT_KEY)||'[]');
+   drafts=Array.isArray(savedDrafts)?savedDrafts:[];
+  }catch(e){drafts=[];}
+  if(!drafts.length)drafts.push(makeDraft());
+  renderDrafts();
   await load();
  }catch(e){
   alert('Yerel kayıt sistemi açılamadı. Tarayıcı ayarlarını kontrol et.');
