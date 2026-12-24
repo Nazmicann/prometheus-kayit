@@ -201,13 +201,15 @@ label{display:block;font-size:11px;color:var(--muted);margin-bottom:6px;font-wei
   <button class="close" onclick="more.close()">✕</button>
  </div>
  <div class="menu">
-  <button onclick="choosePhoto()">▧ Fotoğraf ekle / değiştir</button>
+  <button onclick="choosePhoto('camera')">📷 Kamerayla fotoğraf çek</button>
+  <button onclick="choosePhoto('gallery')">▧ Galeriden fotoğraf seç</button>
   <button onclick="removePhoto()">Fotoğrafı kaldır</button>
   <button onclick="more.close();editCurrent()">✎ Kaydı düzenle</button>
   <button onclick="toggleFavorite()">★ Favorilere ekle / çıkar</button>
   <button onclick="toggleArchive()">▣ Arşive taşı / geri al</button>
   <button onclick="deleteCurrent()" style="color:var(--red)">⌫ Kaydı sil</button>
  </div>
+ <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
  <input type="file" id="photoInput" accept="image/*" hidden>
 </dialog>
 
@@ -575,14 +577,15 @@ async function toggleArchive(){
  more.close();
 }
 
-async function choosePhoto(){
+async function choosePhoto(source='gallery'){
  const id=currentId;
  more.close();
- $('photoInput').dataset.id=id;
- $('photoInput').click();
+ const picker=source==='camera'?$('cameraInput'):$('photoInput');
+ picker.dataset.id=id;
+ picker.click();
 }
 
-$('photoInput').addEventListener('change',async e=>{
+async function handlePhotoSelection(e){
  const file=e.target.files[0];
  const id=e.target.dataset.id;
  e.target.value='';
@@ -593,7 +596,10 @@ $('photoInput').addEventListener('change',async e=>{
   const r=records.find(x=>x.id===id);
   if(r)await persist({...r,photo:data,updated:Date.now()});
  }catch(err){alert('Fotoğraf işlenemedi.');}
-});
+}
+
+$('photoInput').addEventListener('change',handlePhotoSelection);
+$('cameraInput').addEventListener('change',handlePhotoSelection);
 
 function compressImage(file){
  return new Promise((resolve,reject)=>{
